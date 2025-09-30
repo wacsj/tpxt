@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>年中表彰大会投票系统</title>
+    <!-- 引入Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: #fff;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #eaeaea;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #7f8c8d;
+            font-size: 16px;
+        }
+        
+        .status-indicator {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: white;
+        }
+        
+        .status-connected {
+            background-color: #27ae60;
+        }
+        
+        .status-disconnected {
+            background-color: #e74c3c;
+        }
+        
+        .voter-info {
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        
+        .voter-info input {
+            width: 200px;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .awards-list {
+            margin-bottom: 30px;
+        }
+        
+        .award-item {
+            background-color: #fff;
+            border: 1px solid #eaeaea;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .award-item:hover {
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            transform: translateY(-2px);
+        }
+        
+        .award-title {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .award-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            background-color: #3498db;
+            color: white;
+            border-radius: 50%;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+        
+        .award-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .award-description {
+            color: #7f8c8d;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        
+        .award-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .submit-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .submit-btn:hover {
+            background-color: #2980b9;
+        }
+        
+        .thank-you {
+            text-align: center;
+            padding: 20px;
+            background-color: #e8f6f3;
+            border-radius: 5px;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .thank-you h2 {
+            color: #27ae60;
+            margin-bottom: 10px;
+        }
+        
+        .nav-tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .nav-tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+            margin-right: 5px;
+            border-radius: 5px 5px 0 0;
+        }
+        
+        .nav-tab.active {
+            background-color: #fff;
+            border-color: #ddd;
+            border-bottom-color: #fff;
+            font-weight: bold;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .results-table th, .results-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .results-table th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+        }
+        
+        .admin-panel {
+            margin-top: 20px;
+        }
+        
+        .admin-controls {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .admin-btn {
+            padding: 8px 15px;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .admin-btn:hover {
+            background-color: #c0392b;
+        }
+        
+        .votes-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .vote-item {
+            padding: 15px;
+            border: 1px solid #eaeaea;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            background-color: #f8f9fa;
+        }
+        
+        .vote-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        
+        .vote-name {
+            font-weight: bold;
+        }
+        
+        .vote-time {
+            color: #7f8c8d;
+            font-size: 12px;
+        }
+        
+        .vote-choices {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+        }
+        
+        .vote-choice {
+            padding: 5px;
+            background-color: #fff;
+            border-radius: 3px;
+            font-size: 14px;
+        }
+        
+        .login-form {
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .login-form input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .login-btn {
+            width: 100%;
+            padding: 10px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .login-btn:hover {
+            background-color: #2980b9;
+        }
+        
+        .error-message {
+            color: #e74c3c;
+            margin-top: 10px;
+            text-align: center;
+        }
+        
+        .gold {
+            color: #f39c12;
+            font-weight: bold;
+        }
+        
+        .silver {
+            color: #95a5a6;
+            font-weight: bold;
+        }
+        
+        .bronze {
+            color: #cd7f32;
+            font-weight: bold;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .vote-choices {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 连接状态指示器 -->
+    <div class="status-indicator status-disconnected" id="connection-status">未连接到服务器</div>
+    
+    <div class="container">
+        <header>
+            <h1>年中表彰大会投票系统</h1>
+            <p class="subtitle">请为各个奖项选出您心目中的最佳人选</p>
+        </header>
+        
+        <div class="nav-tabs">
+            <div class="nav-tab active" data-tab="vote">投票</div>
+            <div class="nav-tab" data-tab="results">查看结果</div>
+            <div class="nav-tab" data-tab="admin">管理员</div>
+        </div>
+        
+        <!-- 投票界面 -->
+        <div class="tab-content active" id="vote">
+            <div class="voter-info">
+                <label for="voter-name">投票人姓名：</label>
+                <input type="text" id="voter-name" placeholder="请输入您的真实姓名">
+            </div>
+            
+            <div class="awards-list">
+                <div class="award-item">
+                    <div class="award-title">
+                        <span class="award-number">1</span>
+                        <span class="award-name">团结同事奖</span>
+                    </div>
+                    <p class="award-description">请选出车间内你认为最团结的同事</p>
+                    <input type="text" class="award-input" data-award="团结同事奖" placeholder="请输入候选人姓名">
+                </div>
+                
+                <div class="award-item">
+                    <div class="award-title">
+                        <span class="award-number">2</span>
+                        <span class="award-name">任劳任怨奖</span>
+                    </div>
+                    <p class="award-description">请选出车间内你认为工作积极且抱怨最少的人</p>
+                    <input type="text" class="award-input" data-award="任劳任怨奖" placeholder="请输入候选人姓名">
+                </div>
+                
+                <div class="award-item">
+                    <div class="award-title">
+                        <span class="award-number">3</span>
+                        <span class="award-name">技术杠杠奖</span>
+                    </div>
+                    <p class="award-description">请选出车间内你认为技术能力最强的人</p>
+                    <input type="text" class="award-input" data-award="技术杠杠奖" placeholder="请输入候选人姓名">
+                </div>
+                
+                <div class="award-item">
+                    <div class="award-title">
+                        <span class="award-number">4</span>
+                        <span class="award-name">管的最好奖</span>
+                    </div>
+                    <p class="award-description">请选出车间内你认为管的最好的班长</p>
+                    <input type="text" class="award-input" data-award="管的最好奖" placeholder="请输入候选人姓名">
+                </div>
+                
+                <div class="award-item">
+                    <div class="award-title">
+                        <span class="award-number">5</span>
+                        <span class="award-name">进步神速奖</span>
+                    </div>
+                    <p class="award-description">请选出车间内你认为最近半年进步最快的人</p>
+                    <input type="text" class="award-input" data-award="进步神速奖" placeholder="请输入候选人姓名">
+                </div>
+                
+                <div class="award-item">
+                    <div class="award-title">
+                        <span class="award-number">6</span>
+                        <span class="award-name">最佳拍档奖</span>
+                    </div>
+                    <p class="award-description">请选出车间内你最喜欢和他一起干活的人</p>
+                    <input type="text" class="award-input" data-award="最佳拍档奖" placeholder="请输入候选人姓名">
+                </div>
+                
+                <div class="award-item">
+                    <div class="award-title">
+                        <span class="award-number">7</span>
+                        <span class="award-name">最佳老师傅奖</span>
+                    </div>
+                    <p class="award-description">请选出车间内你认为带徒弟/新人带的最好的人</p>
+                    <input type="text" class="award-input" data-award="最佳老师傅奖" placeholder="请输入候选人姓名">
+                </div>
+                
+                <div class="award-item">
+                    <div class="award-title">
+                        <span class="award-number">8</span>
+                        <span class="award-name">最委屈奖</span>
+                    </div>
+                    <p class="award-description">请选出车间内你认为受委屈最多的人</p>
+                    <input type="text" class="award-input" data-award="最委屈奖" placeholder="请输入候选人姓名">
+                </div>
+            </div>
+            
+            <button class="submit-btn" id="submit-vote">提交投票</button>
+            
+            <div class="thank-you" id="thank-you">
+                <h2>感谢您的支持！</h2>
+                <p>您的投票已成功提交，感谢您参与年中表彰大会投票。</p>
+            </div>
+        </div>
+        
+        <!-- 结果查看界面 -->
+        <div class="tab-content" id="results">
+            <div class="login-form" id="results-login">
+                <h2>查看投票结果</h2>
+                <p>请输入您的姓名以查看投票结果</p>
+                <input type="text" id="results-name" placeholder="请输入您的姓名">
+                <button class="login-btn" id="view-results">查看结果</button>
+                <div class="error-message" id="results-error"></div>
+            </div>
+            
+            <div id="results-content" style="display: none;">
+                <h2>投票结果统计</h2>
+                <p>以下为各奖项得票前三名</p>
+                
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th>奖项</th>
+                            <th>第一名</th>
+                            <th>第二名</th>
+                            <th>第三名</th>
+                        </tr>
+                    </thead>
+                    <tbody id="results-body">
+                        <!-- 结果将通过JavaScript动态填充 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- 管理员界面 -->
+        <div class="tab-content" id="admin">
+            <div class="login-form" id="admin-login">
+                <h2>管理员登录</h2>
+                <p>请输入管理员密码</p>
+                <input type="password" id="admin-password" placeholder="请输入管理员密码">
+                <button class="login-btn" id="admin-login-btn">登录</button>
+                <div class="error-message" id="admin-error"></div>
+            </div>
+            
+            <div id="admin-panel" style="display: none;">
+                <h2>投票管理</h2>
+                <div class="admin-controls">
+                    <div>
+                        <button class="admin-btn" id="refresh-votes">刷新数据</button>
+                    </div>
+                    <div>
+                        <button class="admin-btn" id="clear-all-votes">清空所有投票</button>
+                    </div>
+                </div>
+                
+                <div class="votes-list" id="votes-list">
+                    <!-- 投票列表将通过JavaScript动态填充 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase 配置 - 请替换为您自己的Firebase项目配置
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // 初始化Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const votesRef = database.ref('votes');
+        
+        // 连接状态更新
+        const connectionStatus = document.getElementById('connection-status');
+        
+        // 监听连接状态
+        database.ref('.info/connected').on('value', (snapshot) => {
+            if (snapshot.val() === true) {
+                connectionStatus.textContent = '已连接到服务器';
+                connectionStatus.className = 'status-indicator status-connected';
+            } else {
+                connectionStatus.textContent = '未连接到服务器';
+                connectionStatus.className = 'status-indicator status-disconnected';
+            }
+        });
+        
+        // 奖项列表
+        const awards = [
+            "团结同事奖", "任劳任怨奖", "技术杠杠奖", "管的最好奖", 
+            "进步神速奖", "最佳拍档奖", "最佳老师傅奖", "最委屈奖"
+        ];
+        
+        // 奖项描述
+        const awardDescriptions = {
+            "团结同事奖": "请选出车间内你认为最团结的同事",
+            "任劳任怨奖": "请选出车间内你认为工作积极且抱怨最少的人",
+            "技术杠杠奖": "请选出车间内你认为技术能力最强的人",
+            "管的最好奖": "请选出车间内你认为管的最好的班长",
+            "进步神速奖": "请选出车间内你认为最近半年进步最快的人",
+            "最佳拍档奖": "请选出车间内你最喜欢和他一起干活的人",
+            "最佳老师傅奖": "请选出车间内你认为带徒弟/新人带的最好的人",
+            "最委屈奖": "请选出车间内你认为受委屈最多的人"
+        };
+        
+        // 选项卡切换
+        document.querySelectorAll('.nav-tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                // 移除所有活动状态
+                document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                
+                // 添加当前活动状态
+                this.classList.add('active');
+                document.getElementById(this.dataset.tab).classList.add('active');
+            });
+        });
+        
+        // 提交投票
+        document.getElementById('submit-vote').addEventListener('click', function() {
+            const voterName = document.getElementById('voter-name').value.trim();
+            const inputs = document.querySelectorAll('.award-input');
+            
+            // 验证投票人姓名
+            if (!voterName) {
+                alert('请输入您的姓名');
+                return;
+            }
+            
+            // 验证所有奖项都已填写
+            let allFilled = true;
+            const choices = {};
+            
+            inputs.forEach(input => {
+                const value = input.value.trim();
+                if (!value) {
+                    allFilled = false;
+                    input.style.borderColor = '#e74c3c';
+                } else {
+                    input.style.borderColor = '#ddd';
+                    choices[input.dataset.award] = value;
+                }
+            });
+            
+            if (!allFilled) {
+                alert('请完成所有奖项的投票');
+                return;
+            }
+            
+            // 检查是否投给了自己
+            let votedForSelf = false;
+            for (const award in choices) {
+                if (choices[award] === voterName) {
+                    votedForSelf = true;
+                    break;
+                }
+            }
+            
+            if (votedForSelf) {
+                alert('不能投票给自己，请重新选择');
+                return;
+            }
+            
+            // 检查是否已经投过票
+            votesRef.orderByChild('voter').equalTo(voterName).once('value')
+                .then(snapshot => {
+                    if (snapshot.exists()) {
+                        alert('您已经投过票了，不能重复投票');
+                        return;
+                    }
+                    
+                    // 保存投票到Firebase
+                    const newVoteRef = votesRef.push();
+                    newVoteRef.set({
+                        voter: voterName,
+                        choices: choices,
+                        timestamp: new Date().toLocaleString(),
+                        timestampUnix: new Date().getTime() // 用于排序
+                    }).then(() => {
+                        // 显示感谢信息
+                        document.getElementById('thank-you').style.display = 'block';
+                        
+                        // 清空表单
+                        document.getElementById('voter-name').value = '';
+                        inputs.forEach(input => input.value = '');
+                        
+                        // 滚动到感谢信息
+                        document.getElementById('thank-you').scrollIntoView({ behavior: 'smooth' });
+                    }).catch(error => {
+                        alert('投票提交失败: ' + error.message);
+                    });
+                });
+        });
+        
+        // 查看投票结果
+        document.getElementById('view-results').addEventListener('click', function() {
+            const name = document.getElementById('results-name').value.trim();
+            
+            if (!name) {
+                document.getElementById('results-error').textContent = '请输入您的姓名';
+                return;
+            }
+            
+            // 只有刘强可以查看结果
+            if (name !== '刘强') {
+                document.getElementById('results-error').textContent = '您没有权限查看投票结果';
+                return;
+            }
+            
+            // 显示结果
+            document.getElementById('results-login').style.display = 'none';
+            document.getElementById('results-content').style.display = 'block';
+            
+            // 计算并显示结果
+            calculateAndDisplayResults();
+            
+            // 监听数据变化，实时更新结果
+            votesRef.on('value', calculateAndDisplayResults);
+        });
+        
+        // 管理员登录
+        document.getElementById('admin-login-btn').addEventListener('click', function() {
+            const password = document.getElementById('admin-password').value;
+            
+            // 简单密码验证
+            if (password === 'admin123') {
+                document.getElementById('admin-login').style.display = 'none';
+                document.getElementById('admin-panel').style.display = 'block';
+                
+                // 加载投票数据
+                loadVotesForAdmin();
+                
+                // 监听数据变化，实时更新
+                votesRef.on('value', loadVotesForAdmin);
+            } else {
+                document.getElementById('admin-error').textContent = '密码错误';
+            }
+        });
+        
+        // 刷新投票数据
+        document.getElementById('refresh-votes').addEventListener('click', function() {
+            loadVotesForAdmin();
+        });
+        
+        // 清空所有投票
+        document.getElementById('clear-all-votes').addEventListener('click', function() {
+            if (confirm('确定要清空所有投票数据吗？此操作不可恢复！')) {
+                votesRef.remove()
+                    .then(() => {
+                        alert('所有投票数据已清空');
+                    })
+                    .catch(error => {
+                        alert('清空失败: ' + error.message);
+                    });
+            }
+        });
+        
+        // 计算并显示投票结果
+        function calculateAndDisplayResults() {
+            votesRef.once('value')
+                .then(snapshot => {
+                    const votes = snapshot.val() || {};
+                    const results = {};
+                    
+                    // 初始化结果对象
+                    awards.forEach(award => {
+                        results[award] = {};
+                    });
+                    
+                    // 统计票数
+                    Object.values(votes).forEach(vote => {
+                        for (const award in vote.choices) {
+                            const candidate = vote.choices[award];
+                            if (results[award][candidate]) {
+                                results[award][candidate]++;
+                            } else {
+                                results[award][candidate] = 1;
+                            }
+                        }
+                    });
+                    
+                    // 显示结果
+                    const resultsBody = document.getElementById('results-body');
+                    resultsBody.innerHTML = '';
+                    
+                    awards.forEach(award => {
+                        const row = document.createElement('tr');
+                        
+                        // 奖项名称
+                        const awardCell = document.createElement('td');
+                        awardCell.textContent = award;
+                        row.appendChild(awardCell);
+                        
+                        // 获取前三名
+                        const candidates = Object.keys(results[award]);
+                        const sortedCandidates = candidates.sort((a, b) => results[award][b] - results[award][a]);
+                        
+                        // 第一名
+                        const firstCell = document.createElement('td');
+                        if (sortedCandidates.length > 0) {
+                            firstCell.innerHTML = `<span class="gold">${sortedCandidates[0]}</span> (${results[award][sortedCandidates[0]]}票)`;
+                        }
+                        row.appendChild(firstCell);
+                        
+                        // 第二名
+                        const secondCell = document.createElement('td');
+                        if (sortedCandidates.length > 1) {
+                            secondCell.innerHTML = `<span class="silver">${sortedCandidates[1]}</span> (${results[award][sortedCandidates[1]]}票)`;
+                        }
+                        row.appendChild(secondCell);
+                        
+                        // 第三名
+                        const thirdCell = document.createElement('td');
+                        if (sortedCandidates.length > 2) {
+                            thirdCell.innerHTML = `<span class="bronze">${sortedCandidates[2]}</span> (${results[award][sortedCandidates[2]]}票)`;
+                        }
+                        row.appendChild(thirdCell);
+                        
+                        resultsBody.appendChild(row);
+                    });
+                });
+        }
+        
+        // 为管理员加载投票数据
+        function loadVotesForAdmin() {
+            votesRef.orderByChild('timestampUnix').once('value')
+                .then(snapshot => {
+                    const votes = snapshot.val() || {};
+                    const votesList = document.getElementById('votes-list');
+                    
+                    votesList.innerHTML = '';
+                    
+                    if (Object.keys(votes).length === 0) {
+                        votesList.innerHTML = '<p>暂无投票数据</p>';
+                        return;
+                    }
+                    
+                    // 转换为数组并按时间排序（最新的在前面）
+                    const votesArray = Object.entries(votes).map(([key, vote]) => ({
+                        id: key,
+                        ...vote
+                    })).sort((a, b) => b.timestampUnix - a.timestampUnix);
+                    
+                    votesArray.forEach(vote => {
+                        const voteItem = document.createElement('div');
+                        voteItem.className = 'vote-item';
+                        
+                        const voteHeader = document.createElement('div');
+                        voteHeader.className = 'vote-header';
+                        
+                        const voteName = document.createElement('div');
+                        voteName.className = 'vote-name';
+                        voteName.textContent = `投票人: ${vote.voter}`;
+                        
+                        const voteTime = document.createElement('div');
+                        voteTime.className = 'vote-time';
+                        voteTime.textContent = vote.timestamp;
+                        
+                        voteHeader.appendChild(voteName);
+                        voteHeader.appendChild(voteTime);
+                        
+                        const voteChoices = document.createElement('div');
+                        voteChoices.className = 'vote-choices';
+                        
+                        for (const award in vote.choices) {
+                            const choice = document.createElement('div');
+                            choice.className = 'vote-choice';
+                            choice.textContent = `${award}: ${vote.choices[award]}`;
+                            voteChoices.appendChild(choice);
+                        }
+                        
+                        const deleteBtn = document.createElement('button');
+                        deleteBtn.className = 'admin-btn';
+                        deleteBtn.textContent = '删除此投票';
+                        deleteBtn.style.marginTop = '10px';
+                        deleteBtn.addEventListener('click', function() {
+                            if (confirm('确定要删除此投票吗？')) {
+                                votesRef.child(vote.id).remove()
+                                    .catch(error => {
+                                        alert('删除失败: ' + error.message);
+                                    });
+                            }
+                        });
+                        
+                        voteItem.appendChild(voteHeader);
+                        voteItem.appendChild(voteChoices);
+                        voteItem.appendChild(deleteBtn);
+                        
+                        votesList.appendChild(voteItem);
+                    });
+                });
+        }
+    </script>
+</body>
+</html>
